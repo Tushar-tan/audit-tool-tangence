@@ -392,14 +392,27 @@ export default function AuditReportPage({ params }: { params: { id: string } }) 
               }
 
               return (
-                <img
-                  src={currentScreenshot}
-                  alt={`${viewportMode} Screenshot`}
-                  onError={() => {
-                    setImgFailed((prev) => ({ ...prev, [currentScreenshot]: true }));
-                  }}
-                  className="max-h-[600px] w-auto rounded border border-slate-800 shadow-2xl object-contain"
-                />
+                <div className="flex flex-col items-center gap-3">
+                  <img
+                    src={currentScreenshot}
+                    alt={`${viewportMode} Screenshot`}
+                    onError={() => {
+                      setImgFailed((prev) => ({ ...prev, [currentScreenshot]: true }));
+                    }}
+                    className="max-h-[600px] w-auto rounded border border-slate-800 shadow-2xl object-contain"
+                  />
+                  {currentScreenshot.startsWith('http') && (
+                    <a
+                      href={currentScreenshot}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-medium bg-sky-500/10 text-sky-400 hover:text-sky-300 border border-sky-500/20 transition-all hover:border-sky-500/40"
+                    >
+                      <span>Cloud CDN (imgBB): View Full Resolution</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
               );
             })()}
           </div>
@@ -656,6 +669,13 @@ export default function AuditReportPage({ params }: { params: { id: string } }) 
 
   // 10. AUDIT RESULT STRUCTURE COMPONENT
   function renderIssueCard(issue: Issue, idx: number) {
+    const matchingPage = audit?.pageAudits?.find((p) => p.url === issue.pageUrl) || currentPage;
+    const targetScreenshotUrl =
+      issue.screenshotUrl ||
+      (issue.viewport?.includes('390')
+        ? matchingPage?.mobileScreenshot
+        : (matchingPage?.annotatedScreenshot || matchingPage?.desktopScreenshot));
+
     return (
       <div
         key={issue.id || idx}
@@ -794,9 +814,9 @@ export default function AuditReportPage({ params }: { params: { id: string } }) 
           {/* Screenshot Info */}
           <div className="pt-1 flex items-center gap-2 text-xs text-slate-400 min-w-0">
             <strong className="text-slate-400 shrink-0">Screenshot:</strong>
-            {issue.screenshotUrl ? (
+            {targetScreenshotUrl ? (
               <a
-                href={issue.screenshotUrl}
+                href={targetScreenshotUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="text-cyan-400 hover:text-cyan-300 underline flex items-center gap-1 font-mono truncate min-w-0"

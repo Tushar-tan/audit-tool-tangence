@@ -214,6 +214,12 @@ class AuditJobQueue {
 
       // Save AuditIssues to DB
       for (const issue of auditResult.issues) {
+        const issueScreenshot =
+          issue.screenshotUrl ||
+          (issue.viewport?.includes('390')
+            ? capturedPage.mobileScreenshotPath
+            : (annotatedScreenshot || capturedPage.desktopScreenshotPath));
+
         await prisma.auditIssue.create({
           data: {
             pageAuditId: pageAudit.id,
@@ -233,7 +239,7 @@ class AuditJobQueue {
             elementText: issue.elementText || null,
             elementInfo: issue.elementInfo || null,
             elementBoxJson: issue.elementBox ? JSON.stringify(issue.elementBox) : null,
-            screenshotUrl: issue.screenshotUrl || null,
+            screenshotUrl: issueScreenshot || null,
             isGrouped: issue.isGrouped || false,
             affectedCount: issue.affectedCount || 1,
             affectedUrlsJson: issue.affectedUrls ? JSON.stringify(issue.affectedUrls) : null,
