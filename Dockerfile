@@ -1,21 +1,26 @@
 # Production Dockerfile for AI UI/UX Website Audit Platform
 FROM node:20-alpine AS base
 
-# Install Chromium dependencies for Puppeteer browser automation
+# Install Chromium dependencies for Puppeteer browser automation & OpenSSL for Prisma ORM
 RUN apk add --no-cache \
     chromium \
     nss \
     freetype \
     harfbuzz \
     ca-certificates \
-    ttf-freefont
+    ttf-freefont \
+    openssl \
+    libc6-compat
 
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 
 WORKDIR /app
 
+# Copy package files AND prisma schema first so npm ci's postinstall (prisma generate) succeeds
 COPY package*.json ./
+COPY prisma ./prisma/
+
 RUN npm ci
 
 COPY . .
