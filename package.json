@@ -4,14 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
-    "start": "next start",
+    "build": "prisma generate && prisma db push --accept-data-loss && next build",
+    "start": "prisma db push --accept-data-loss && next start",
     "lint": "next lint",
     "test": "npx tsx scripts/run-tests.ts",
     "cleanup:screenshots": "npx tsx scripts/cleanup-screenshots.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.0",
+    "prisma": "^5.19.0",
     "bcryptjs": "^3.0.3",
     "cheerio": "^1.0.0-rc.12",
     "clsx": "^2.1.1",

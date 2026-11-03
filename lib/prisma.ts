@@ -190,10 +190,14 @@ export const prisma =
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
 
-// If /tmp/dev.db was newly created without a template, initialize its schema on first call
-if (isSQLiteInTmp && !globalForPrisma.initializedTmpDb) {
-  globalForPrisma.initializedTmpDb = true;
-  (async () => {
+let schemaInitPromise: Promise<void> | null = null;
+
+export async function ensureDbInitialized(): Promise<void> {
+  if (schemaInitPromise) {
+    return schemaInitPromise;
+  }
+
+  schemaInitPromise = (async () => {
     try {
       const statements = SCHEMA_DDL.split(';')
         .map((s) => s.trim())
@@ -202,7 +206,17 @@ if (isSQLiteInTmp && !globalForPrisma.initializedTmpDb) {
         await prisma.$executeRawUnsafe(sql);
       }
     } catch (err) {
-      console.warn('Failed to auto-initialize /tmp/dev.db schema:', err);
+      console.warn('Auto-initialize database schema warning:', err);
     }
   })();
+
+  return schemaInitPromise;
+}
+
+// Automatically trigger on startup for any environment (Railway, Docker, Vercel, Localhost)
+if (!globalForPrisma.initializedTmpDb) {
+  globalForPrisma.initializedTmpDb = true;
+  ensureDbInitialized().catch((err) => {
+    console.warn('Initial schema trigger error:', err);
+  });
 }

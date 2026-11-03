@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { prisma, ensureDbInitialized } from '@/lib/prisma';
 import { verifyPassword, signToken, COOKIE_NAME, SESSION_DURATION_SECONDS } from '@/lib/auth/session';
 
 export async function POST(request: Request) {
   try {
+    await ensureDbInitialized();
+
     const body = await request.json();
     const { email, password } = body;
 

@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
-import { prisma } from '../prisma';
+import { prisma, ensureDbInitialized } from '../prisma';
 
 export const SESSION_DURATION_SECONDS = 12 * 60 * 60; // 12 hours = 43,200 seconds
 export const COOKIE_NAME = 'auth_token';
@@ -65,6 +65,8 @@ export async function verifyToken(token: string): Promise<TokenPayload | null> {
  */
 export async function getCurrentUser() {
   try {
+    await ensureDbInitialized();
+
     const cookieStore = cookies();
     const token = cookieStore.get(COOKIE_NAME)?.value;
     if (!token) return null;
