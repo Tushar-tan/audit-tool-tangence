@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: audit-tool
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: oregon
+    envVars:
+      - key: DATABASE_URL
+        value: file:./dev.db
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: JWT_SECRET
+        value: tangence-audit-tool-enterprise-jwt-auth-secret-key-32-chars
+      - key: IMGBB_API_KEY
+        value: f062a06c9cd7a65f07780230cd244978
+      - key: SCREENSHOT_RETENTION_DAYS
+        value: "3"
+

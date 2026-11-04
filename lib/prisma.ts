@@ -212,11 +212,3 @@ export async function ensureDbInitialized(): Promise<void> {
 
   return schemaInitPromise;
 }
-
-// Automatically trigger on startup for any environment (Railway, Docker, Vercel, Localhost)
-if (!globalForPrisma.initializedTmpDb) {
-  globalForPrisma.initializedTmpDb = true;
-  ensureDbInitialized().catch((err) => {
-    console.warn('Initial schema trigger error:', err);
-  });
-}
