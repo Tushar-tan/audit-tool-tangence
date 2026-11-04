@@ -33,7 +33,8 @@ export async function getBrowser(): Promise<Browser> {
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
     '/usr/bin/google-chrome',
-    '/usr/bin/chromium-browser'
+    '/usr/bin/chromium-browser',
+    '/usr/bin/chromium'
   ].filter(Boolean) as string[];
 
   const fsSync = require('fs');
@@ -45,34 +46,31 @@ export async function getBrowser(): Promise<Browser> {
     }
   });
 
-  try {
-    browserInstance = await puppeteer.launch({
-      headless: true,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-        '--window-size=1920,1080'
-      ]
-    });
-  } catch (err) {
-    if (foundExec) {
+  const launchArgs = [
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-dev-shm-usage',
+    '--disable-gpu',
+    '--window-size=1920,1080'
+  ];
+
+  if (foundExec) {
+    try {
       browserInstance = await puppeteer.launch({
         executablePath: foundExec,
         headless: true,
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-dev-shm-usage',
-          '--disable-gpu',
-          '--window-size=1920,1080'
-        ]
+        args: launchArgs
       });
-    } else {
-      throw err;
+      return browserInstance;
+    } catch (err) {
+      console.warn(`Failed launching with executablePath ${foundExec}:`, err);
     }
   }
+
+  browserInstance = await puppeteer.launch({
+    headless: true,
+    args: launchArgs
+  });
   return browserInstance;
 }
 
@@ -1615,12 +1613,14 @@ export async function capturePageData(
 
   try {
     const response = await page.goto(targetUrl, {
-      waitUntil: 'networkidle2',
+      waitUntil: 'domcontentloaded',
       timeout: 35000
     });
     if (response) {
       httpStatus = response.status();
     }
+    // Allow background scripts/images up to 5s to settle without throwing hard timeout
+    await page.waitForNetworkIdle({ idleTime: 500, timeout: 5000 }).catch(() => {});
   } catch (err: any) {
     if (err.message && (err.message.includes('SSL') || err.message.includes('CERT'))) {
       sslValid = false;
@@ -1713,13 +1713,14 @@ export async function capturePageDataAuthenticated(
   let authStatus: 'authenticated' | 'auth_required' | 'auth_expired' = 'authenticated';
 
   try {
-    const response = await page.goto(targetUrl, { waitUntil: 'networkidle2', timeout: 35000 });
+    const response = await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
     if (response) {
       httpStatus = response.status();
       if (httpStatus === 401 || httpStatus === 403) {
         authStatus = 'auth_required';
       }
     }
+    await page.waitForNetworkIdle({ idleTime: 500, timeout: 5000 }).catch(() => {});
   } catch (err: any) {
     if (err.message?.includes('SSL') || err.message?.includes('CERT')) sslValid = false;
     if (err.message?.includes('ERR_INVALID_AUTH_CREDENTIALS')) {
