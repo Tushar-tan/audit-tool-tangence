@@ -124,14 +124,14 @@ export async function waitForFrontendToSettle(page: Page): Promise<void> {
     }).catch(() => {});
 
     // 3. Pause for client-side JS / React / Vue hydration to execute
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 200));
 
     // 4. Scroll smoothly down the page to trigger IntersectionObserver,
     // lazy-loaded images (loading="lazy", data-src), dynamic widgets and footer links.
     await page.evaluate(async () => {
       await new Promise<void>((resolve) => {
         let totalHeight = 0;
-        const distance = 450;
+        const distance = 600;
         const scrollTimer = setInterval(() => {
           const scrollHeight = Math.max(
             document.body?.scrollHeight || 0,
@@ -142,23 +142,23 @@ export async function waitForFrontendToSettle(page: Page): Promise<void> {
           window.scrollBy(0, distance);
           totalHeight += distance;
 
-          if (totalHeight >= scrollHeight || totalHeight >= 12000) {
+          if (totalHeight >= scrollHeight || totalHeight >= 10000) {
             clearInterval(scrollTimer);
             window.scrollTo({ top: 0, behavior: 'instant' as any });
             resolve();
           }
-        }, 70);
+        }, 40);
 
         setTimeout(() => {
           clearInterval(scrollTimer);
           window.scrollTo({ top: 0, behavior: 'instant' as any });
           resolve();
-        }, 2800);
+        }, 1000);
       });
     }).catch(() => {});
 
     // 5. Brief pause after returning to top for layout and paint to settle
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => setTimeout(resolve, 150));
   } catch {
     // Non-fatal
   }
@@ -266,62 +266,51 @@ async function internalExtractPageData(
   // 1. Ensure frontend has fully settled (SPA hydration, web fonts, lazy scroll)
   await waitForFrontendToSettle(page);
 
-  /**
-   * captureScreenshot: captures a Puppeteer screenshot and either:
-   *   (a) uploads it to imgBB (if IMGBB_API_KEY is set) → returns public URL
-   *   (b) saves to local disk under public/uploads/screenshots/ → returns relative path
-   */
-  const captureScreenshot = async (
-    captureOpts: { fullPage?: boolean },
-    localRelPath: string,
-    imgbbName: string
-  ): Promise<string> => {
-    if (isImgBBEnabled()) {
-      // Cloud path: capture to buffer, upload to imgBB
-      const buf = await page.screenshot({ ...captureOpts, encoding: 'binary' }) as Buffer;
-      const result = await uploadToImgBB(buf, imgbbName);
-      if (result) {
-        return result.url; // e.g. https://i.ibb.co/xxxx/image.png
-      }
-      // Fall through to local if upload failed
-    }
-    // Local disk path
+  // Helper to save buffer to local disk and upload to imgBB in parallel
+  const saveOrUpload = async (buf: Buffer, localRelPath: string, imgbbName: string): Promise<string> => {
     const absPath = path.join(process.cwd(), 'public', localRelPath);
-    await page.screenshot({ ...captureOpts, path: absPath });
+    const diskPromise = fs.writeFile(absPath, buf).catch(() => {});
+
+    if (isImgBBEnabled()) {
+      try {
+        const result = await uploadToImgBB(buf, imgbbName);
+        await diskPromise;
+        if (result?.url) return result.url;
+      } catch {
+        // Fall back to local
+      }
+    }
+    await diskPromise;
     return localRelPath;
   };
 
   // 1. Capture Desktop Viewport (1920x1080)
   await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
-  const desktopRelPath = await captureScreenshot(
-    {},
-    `/uploads/screenshots/${auditId}/p${pageIndex}_1920.png`,
-    `audit_${auditId}_p${pageIndex}_desktop`
-  );
+  const desktopBuf = (await page.screenshot({ encoding: 'binary' })) as Buffer;
+  const desktopLocalRel = `/uploads/screenshots/${auditId}/p${pageIndex}_1920.png`;
 
   // 2. Capture Tablet Viewport (768x1024)
   await page.setViewport({ width: 768, height: 1024, deviceScaleFactor: 1 });
-  const tabletRelPath = await captureScreenshot(
-    {},
-    `/uploads/screenshots/${auditId}/p${pageIndex}_768.png`,
-    `audit_${auditId}_p${pageIndex}_tablet`
-  );
+  const tabletBuf = (await page.screenshot({ encoding: 'binary' })) as Buffer;
+  const tabletLocalRel = `/uploads/screenshots/${auditId}/p${pageIndex}_768.png`;
 
   // 3. Capture Mobile Viewport (390x844)
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-  const mobileRelPath = await captureScreenshot(
-    {},
-    `/uploads/screenshots/${auditId}/p${pageIndex}_390.png`,
-    `audit_${auditId}_p${pageIndex}_mobile`
-  );
+  const mobileBuf = (await page.screenshot({ encoding: 'binary' })) as Buffer;
+  const mobileLocalRel = `/uploads/screenshots/${auditId}/p${pageIndex}_390.png`;
 
   // 4. Capture Full Page Screenshot
   await page.setViewport({ width: 1920, height: 1080 });
-  const fullPageRelPath = await captureScreenshot(
-    { fullPage: true },
-    `/uploads/screenshots/${auditId}/p${pageIndex}_full.png`,
-    `audit_${auditId}_p${pageIndex}_fullpage`
-  );
+  const fullPageBuf = (await page.screenshot({ fullPage: true, encoding: 'binary' })) as Buffer;
+  const fullPageLocalRel = `/uploads/screenshots/${auditId}/p${pageIndex}_full.png`;
+
+  // Process all 4 image writes & cloud uploads concurrently in parallel
+  const [desktopRelPath, tabletRelPath, mobileRelPath, fullPageRelPath] = await Promise.all([
+    saveOrUpload(desktopBuf, desktopLocalRel, `audit_${auditId}_p${pageIndex}_desktop`),
+    saveOrUpload(tabletBuf, tabletLocalRel, `audit_${auditId}_p${pageIndex}_tablet`),
+    saveOrUpload(mobileBuf, mobileLocalRel, `audit_${auditId}_p${pageIndex}_mobile`),
+    saveOrUpload(fullPageBuf, fullPageLocalRel, `audit_${auditId}_p${pageIndex}_fullpage`)
+  ]);
 
   // Test across all 13 viewports for responsive issues
   const viewportChecks: ResponsiveViewportCheck[] = [];

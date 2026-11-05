@@ -255,7 +255,13 @@ class AuditJobQueue {
         data: {
           processedPages: index,
           totalPages: activeTotal,
-          progressPercentage: pct
+          progressPercentage: pct,
+          criticalIssuesCount,
+          highIssuesCount,
+          mediumIssuesCount,
+          lowIssuesCount,
+          pagesWithIssues: pagesWithIssuesCount,
+          pagesPassed: pagesPassedCount,
         }
       });
 

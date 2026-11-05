@@ -86,9 +86,10 @@ export async function POST(req: NextRequest) {
       };
     }
 
+    const isExplicitList = inputMethod === 'urls' || inputMethod === 'csv' || inputMethod === 'txt';
     const config: AuditConfig = {
-      maxPages: Number(maxPages),
-      maxDepth: Number(maxDepth),
+      maxPages: isExplicitList ? Math.min(Number(maxPages), inputs.length) : Number(maxPages),
+      maxDepth: isExplicitList ? 0 : Number(maxDepth),
       respectRobotsTxt: Boolean(respectRobotsTxt),
       excludePatterns: Array.isArray(excludePatterns) ? excludePatterns : [],
       includePatterns: Array.isArray(includePatterns) ? includePatterns : [],

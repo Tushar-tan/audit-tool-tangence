@@ -25,6 +25,7 @@ export class WebsiteCrawler {
   private baseDomain: string = '';
   private robots: ReturnType<typeof robotsParser> | null = null;
   private authExpiredAt: string | null = null;
+  private inputMethod: string = '';
 
   constructor(
     private config: AuditConfig,
@@ -32,6 +33,7 @@ export class WebsiteCrawler {
   ) {}
 
   public async initialize(inputMethod: string, inputs: string[]): Promise<string[]> {
+    this.inputMethod = inputMethod;
     const urlsToProcess: string[] = [];
 
     if (inputMethod === 'urls' || inputMethod === 'csv' || inputMethod === 'txt') {
@@ -168,8 +170,8 @@ export class WebsiteCrawler {
         await onPageCrawled(result, pageIndex);
         await this.log('success', `✓ Authenticated | ${url} (${result.loadTimeMs}ms)`);
 
-        // Discover internal links from real rendered frontend DOM
-        if (depth < this.config.maxDepth && result.discoveredLinks.length > 0) {
+        // Discover internal links from real rendered frontend DOM (only in crawler mode)
+        if (this.inputMethod === 'crawler' && depth < this.config.maxDepth && result.discoveredLinks.length > 0) {
           const host = new URL(url).hostname;
           for (const link of result.discoveredLinks) {
             try {
@@ -245,7 +247,7 @@ export class WebsiteCrawler {
         await this.log('success', `Successfully analyzed ${url} (${result.loadTimeMs}ms)`);
 
         // If crawling mode enabled and depth allows, discover new internal links from real frontend DOM
-        if (depth < this.config.maxDepth && result.discoveredLinks.length > 0) {
+        if (this.inputMethod === 'crawler' && depth < this.config.maxDepth && result.discoveredLinks.length > 0) {
           const host = new URL(url).hostname;
           for (const link of result.discoveredLinks) {
             try {
