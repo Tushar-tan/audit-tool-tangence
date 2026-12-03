@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth/session';
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const beforeId = searchParams.get('before');
     const afterId = searchParams.get('after');
@@ -12,12 +18,12 @@ export async function GET(req: NextRequest) {
     }
 
     const [beforeAudit, afterAudit] = await Promise.all([
-      prisma.audit.findUnique({
-        where: { id: beforeId },
+      prisma.audit.findFirst({
+        where: { id: beforeId, userId: user.id },
         include: { issues: { orderBy: [{ severity: 'asc' }, { category: 'asc' }] } }
       }),
-      prisma.audit.findUnique({
-        where: { id: afterId },
+      prisma.audit.findFirst({
+        where: { id: afterId, userId: user.id },
         include: { issues: { orderBy: [{ severity: 'asc' }, { category: 'asc' }] } }
       }),
     ]);

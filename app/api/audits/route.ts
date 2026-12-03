@@ -1,22 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth/session';
 import { auditQueue } from '@/lib/queue/job-queue';
 import { AuditConfig, AuthenticationConfig } from '@/lib/types/audit';
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const search = searchParams.get('search') || '';
 
     const audits = await prisma.audit.findMany({
-      where: search
-        ? {
-            OR: [
-              { siteName: { contains: search } },
-              { domain: { contains: search } }
-            ]
-          }
-        : undefined,
+      where: {
+        userId: user.id,
+        ...(search
+          ? {
+              OR: [
+                { siteName: { contains: search } },
+                { domain: { contains: search } }
+              ]
+            }
+          : {})
+      },
       orderBy: { createdAt: 'desc' },
       take: 50
     });
@@ -29,6 +38,11 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await req.json();
     const {
       siteName,
@@ -106,6 +120,7 @@ export async function POST(req: NextRequest) {
 
     const audit = await prisma.audit.create({
       data: {
+        userId: user.id,
         siteName,
         domain,
         inputMethod,

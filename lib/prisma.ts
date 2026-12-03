@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS "Project" (
 );
 CREATE TABLE IF NOT EXISTS "Audit" (
     "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT,
     "projectId" TEXT,
     "siteName" TEXT NOT NULL,
     "domain" TEXT NOT NULL,
@@ -124,6 +125,7 @@ CREATE TABLE IF NOT EXISTS "Session" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "User_email_key" ON "User"("email");
 CREATE UNIQUE INDEX IF NOT EXISTS "Session_token_key" ON "Session"("token");
+CREATE INDEX IF NOT EXISTS "Audit_userId_idx" ON "Audit"("userId");
 `;
 
 function getDatabaseConfig(): { url: string; isSQLiteInTmp: boolean } {
@@ -204,6 +206,12 @@ export async function ensureDbInitialized(): Promise<void> {
         .filter(Boolean);
       for (const sql of statements) {
         await prisma.$executeRawUnsafe(sql);
+      }
+      // Ensure userId column exists on pre-existing SQLite Audit tables
+      try {
+        await prisma.$executeRawUnsafe('ALTER TABLE "Audit" ADD COLUMN "userId" TEXT');
+      } catch {
+        // Column already exists
       }
     } catch (err) {
       console.warn('Auto-initialize database schema warning:', err);

@@ -1,24 +1,39 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth/session';
 import { Plus, ArrowRight, ShieldCheck, FileText, CheckCircle2, AlertTriangle, Play } from 'lucide-react';
 
 export const revalidate = 0; // Dynamic server rendering
 
 export default async function DashboardPage() {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect('/login');
+  }
+
   const audits = await prisma.audit.findMany({
+    where: { userId: user.id },
     orderBy: { createdAt: 'desc' },
     take: 10
   });
 
-  const totalAudits = await prisma.audit.count();
+  const totalAudits = await prisma.audit.count({
+    where: { userId: user.id }
+  });
   const totalPages = await prisma.audit.aggregate({
+    where: { userId: user.id },
     _sum: { processedPages: true }
   });
   const avgScore = await prisma.audit.aggregate({
+    where: { userId: user.id },
     _avg: { overallScore: true }
   });
   const criticalCount = await prisma.auditIssue.count({
-    where: { severity: 'critical' }
+    where: {
+      severity: 'critical',
+      audit: { userId: user.id }
+    }
   });
 
   return (

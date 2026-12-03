@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth/session';
 import { generateHtmlReport } from '@/lib/export/html-exporter';
 import { generatePdfReport } from '@/lib/export/pdf-exporter';
 import { generateDocxReport } from '@/lib/export/docx-exporter';
@@ -9,6 +10,11 @@ import { generateXlsxReport } from '@/lib/export/xlsx-exporter';
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const auditId = searchParams.get('auditId');
     const format = searchParams.get('format') || 'pdf';
@@ -17,8 +23,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Missing auditId parameter' }, { status: 400 });
     }
 
-    const audit = await prisma.audit.findUnique({
-      where: { id: auditId },
+    const audit = await prisma.audit.findFirst({
+      where: { id: auditId, userId: user.id },
       include: {
         pageAudits: true,
         issues: true
