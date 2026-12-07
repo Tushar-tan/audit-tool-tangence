@@ -463,7 +463,14 @@ async function internalExtractPageData(
     }, vp.width, vp.height);
 
     let vpScreenshotPath: string | undefined = undefined;
-    if (vpMetrics.hasHorizontalScroll || vpMetrics.cutOffElements.length > 0) {
+    const hasResponsiveFailure =
+      vpMetrics.hasHorizontalScroll ||
+      vpMetrics.textOverflows ||
+      !vpMetrics.imagesResizeCorrectly ||
+      !vpMetrics.formsWorkOnMobile ||
+      vpMetrics.cutOffElements.length > 0;
+
+    if (hasResponsiveFailure) {
       const vpRel = `/uploads/screenshots/${auditId}/p${pageIndex}_vp_${vp.width}.png`;
       try {
         if (isImgBBEnabled()) {
@@ -492,9 +499,12 @@ async function internalExtractPageData(
       clientWidth: vpMetrics.clientWidth,
       overflowAmount: vpMetrics.overflowAmount,
       textOverflows: vpMetrics.textOverflows,
+      overflowingTextItems: vpMetrics.overflowingTextItems,
       imagesResizeCorrectly: vpMetrics.imagesResizeCorrectly,
+      failingImageItems: vpMetrics.failingImageItems,
       navWorksOnMobile: vpMetrics.navWorksOnMobile,
       formsWorkOnMobile: vpMetrics.formsWorkOnMobile,
+      failingFormItems: vpMetrics.failingFormItems,
       overlappingElements: vpMetrics.overlappingElements,
       cutOffElements: vpMetrics.cutOffElements,
       screenshotPath: vpScreenshotPath
@@ -1433,7 +1443,7 @@ async function internalExtractPageData(
     hasMobileMenu: domData.hasMobileMenu,
     mobileMenuOpens: domData.mobileMenuOpens,
     mobileMenuCloses: domData.mobileMenuCloses,
-    mobileNavOverflow: domData.mobileNavOverflow,
+    mobileNavOverflow: domData.mobileNavOverflow || viewportChecks.some((vp) => vp.width <= 414 && !vp.navWorksOnMobile),
 
     // 2. Visual Design / UI
     menuItemUrlsValid: domData.menuItemUrlsValid,
